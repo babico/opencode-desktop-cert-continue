@@ -9,7 +9,9 @@ const { X509Certificate } = require('node:crypto');
 
 const Tls = Ipc.define({
   id: 'opencode-desktop-cert-continue.approve',
-  methods: { approve: { input: Schema.Struct({ key: Schema.String }) } },
+  methods: {
+    approve: { input: Schema.Struct({ key: Schema.String }) },
+  },
   events: { found: Schema.Struct({ key: Schema.String, origin: Schema.String, fingerprint: Schema.String }) },
 });
 
@@ -104,16 +106,10 @@ exports.default = Plugin.define({
     const tls = ctx.main(Tls);
 
     const findOpen = (root) => {
-      const all = Array.from(root.querySelectorAll('*'));
-      const byText = all.find(
-        n => n.childElementCount === 0 && /open in default browser/i.test(n.textContent || ''),
-      );
-      if (byText) return byText;
-      return all.find(n => {
-        if (n.tagName === 'BUTTON' || n.hasAttribute('data-oc-tls-approve') || n.childElementCount !== 0) return false;
-        if (!(n.textContent || '').trim()) return false;
-        try { return getComputedStyle(n).cursor === 'pointer'; } catch { return false; }
-      });
+      const openRe = /open in default browser|open in browser|varsayılan tarayıcıda aç|in standardbrowser öffnen|ouvrir dans le navigateur|abrir en el navegador|apri nel browser|デフォルトのブラウザで開く|기본 브라우저에서 열기|在默认浏览器中打开|在預設瀏覽器中開啟|открыть в браузере по умолчанию|відкрити у браузері за замовчуванням/i;
+      return Array.from(root.querySelectorAll('a,button')).find(
+        n => openRe.test(n.textContent || '') || openRe.test(n.getAttribute('aria-label') || ''),
+      ) || null;
     };
 
     tls.on('found', ({ key, origin, fingerprint }) => {
@@ -131,7 +127,8 @@ exports.default = Plugin.define({
           if (card.querySelectorAll('button').length === 1 && !card.querySelector('[data-oc-tls-approve]')) break;
           card = card.parentElement;
         }
-        if (!card || card.querySelector('[data-oc-tls-approve]')) return !!card;
+        if (!card) return false;
+        if (card.querySelector('[data-oc-tls-approve]')) return true;
 
         const openLeaf = findOpen(card);
         let openEl = openLeaf;
@@ -149,10 +146,14 @@ exports.default = Plugin.define({
         btn.setAttribute('data-oc-tls-approve', '1');
         btn.textContent = ctx.t('tls.continue');
         btn.title = `${origin}\nSHA-256: ${fingerprint}`;
+        btn.style.whiteSpace = 'normal';
+        btn.style.maxWidth = '100%';
+        btn.style.height = 'auto';
+        btn.style.minHeight = `${Math.round(reload.getBoundingClientRect().height)}px`;
         btn.onclick = () => { void tls.approve({ key }, { signal: ctx.signal }); };
 
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px';
+        row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px;max-width:100%;min-width:0';
         const parent = reload.parentNode;
         const ref = reload.nextSibling;
         row.appendChild(reload);
@@ -167,7 +168,14 @@ exports.default = Plugin.define({
         }
         return true;
       };
-      const tick = () => { if (add() || tries++ > 50) return; setTimeout(tick, 100); };
+      const tick = () => {
+        try {
+          if (add() || tries++ > 50) return;
+        } catch {
+          return;
+        }
+        setTimeout(tick, 100);
+      };
       tick();
     });
   },

@@ -2,6 +2,8 @@
 
 OpenCode Desktop GUI plugin. Adds an inline **Accept the risk and continue** button to the certificate error card, cloned from the reload button.
 
+![OpenCode Desktop certificate error card](assets/error-page.png)
+
 ## Why
 
 OpenCode Desktop blocks HTTPS sites with untrusted certificates and only offers reload. This adds an explicit continue button.
@@ -26,7 +28,6 @@ Local development:
 ## Behavior
 
 - Only `ERR_CERT_AUTHORITY_INVALID` on HTTPS main-frame navigations.
-- Requires a focused browser tab.
 - Approval is in memory, per WebContents + origin + SHA-256 fingerprint.
 - No auto-trust, no TLS flags, no trust-store changes.
 
